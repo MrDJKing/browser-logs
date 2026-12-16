@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "browser-logs capture",
+  "version": "0.1.0",
+  "description": "Captures all network requests (headers + bodies) and ships them to a local analysis backend.",
+  "permissions": ["debugger", "tabs", "storage", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html" }
+}

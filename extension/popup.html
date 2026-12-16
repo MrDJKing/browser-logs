@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 320px; font: 13px system-ui, sans-serif; margin: 0; padding: 12px; }
+  h1 { font-size: 14px; margin: 0 0 10px; }
+  label { display: block; margin: 8px 0 3px; color: #555; }
+  input[type=text] { width: 100%; padding: 6px; box-sizing: border-box; }
+  .toggle { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  button { padding: 7px 14px; border: 0; border-radius: 6px; cursor: pointer; color: #fff; }
+  #on { background: #1a7f37; } #off { background: #c93c37; }
+  .stats { margin-top: 10px; color: #555; line-height: 1.6; }
+  .err { color: #c93c37; }
+  .ok { color: #1a7f37; }
+</style>
+</head>
+<body>
+<h1>browser-logs capture</h1>
+<div class="toggle">
+  <label style="margin:0"><input type="checkbox" id="enabled"> capture enabled</label>
+  <label style="margin:0"><input type="checkbox" id="bodies"> bodies</label>
+</div>
+<label>Backend URL</label>
+<input type="text" id="backend" placeholder="http://localhost:3777">
+<button id="save">save</button>
+<div class="stats" id="stats">loading…</div>
+<script src="popup.js"></script>
+</body>
+</html>

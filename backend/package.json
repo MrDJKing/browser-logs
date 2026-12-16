@@ -1,0 +1,13 @@
+{
+  "name": "browser-logs-backend",
+  "version": "0.1.0",
+  "description": "Zero-dependency Node.js backend that ingests and analyzes API traffic captured by the browser-logs extension.",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

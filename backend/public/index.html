@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>browser-logs</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { font-family: ui-monospace, Menlo, Consolas, monospace; margin: 0; background: #0d1117; color: #c9d1d9; }
+  header { padding: 12px 20px; border-bottom: 1px solid #21262d; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; color: #58a6ff; }
+  header input, header select { background: #161b22; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 5px 8px; font: inherit; }
+  main { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 53px); }
+  section { overflow: auto; padding: 12px; }
+  section:first-child { border-right: 1px solid #21262d; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #8b949e; margin: 8px 0; }
+  .row { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  .row:hover { background: #161b22; }
+  .row.sel { background: #1c2530; }
+  .method { font-weight: 700; min-width: 46px; }
+  .m-GET { color: #3fb950; } .m-POST { color: #d29922; } .m-PUT { color: #58a6ff; } .m-DELETE { color: #f85149; } .m-PATCH { color: #bc8cff; }
+  .status { min-width: 32px; text-align: right; }
+  .s-ok { color: #3fb950; } .s-err { color: #f85149; }
+  .url { color: #8b949e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { color: #58a6ff; }
+  pre { background: #161b22; border: 1px solid #21262d; border-radius: 6px; padding: 10px; overflow: auto; max-height: 45vh; white-space: pre-wrap; word-break: break-word; }
+  .kv { margin: 4px 0; } .kv b { color: #79c0ff; }
+  .btns { margin: 8px 0; display: flex; gap: 8px; }
+  a { color: #58a6ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>browser-logs</h1>
+  <select id="date"></select>
+  <select id="method">
+    <option value="">any method</option>
+    <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+  </select>
+  <input id="search" placeholder="search url / bodies" size="28">
+  <button id="reload">reload</button>
+  <a href="/api/export?format=openapi" target="_blank">openapi</a>
+  <a href="/api/export?format=har" target="_blank">har</a>
+  <a href="/api/mcp" target="_blank">mcp tools</a>
+</header>
+<main>
+  <section id="list"></section>
+  <section id="detail"><h2>select a request</h2></section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let selected = null;
+
+function mcls(m) { return 'm-' + (m || 'GET'); }
+function scls(s) { return s >= 400 ? 's-err' : 's-ok'; }
+
+async function loadDates() {
+  const r = await fetch('/api/stats');
+  const { dates } = await r.json();
+  $('#date').innerHTML = dates.map((d) => `<option>${d}</option>`).join('') || '<option value="">(no data yet)</option>';
+}
+
+async function load() {
+  const q = new URLSearchParams({ date: $('#date').value, method: $('#method').value, search: $('#search').value, limit: 500 });
+  const r = await fetch('/api/requests?' + q);
+  const data = await r.json();
+  $('#list').innerHTML = '<h2>requests (' + data.requests.length + ')</h2>' +
+    data.requests.map((req, i) =>
+      `<div class="row" data-i="${i}"><span class="method ${mcls(req.method)}">${req.method}</span>` +
+      `<span class="status ${scls(req.status || 0)}">${req.status ?? '—'}</span>` +
+      `<span class="url">${req.url}</span></div>`).join('');
+  $('#list').querySelectorAll('.row').forEach((el) => {
+    el.onclick = () => {
+      $('#list').querySelectorAll('.row').forEach((x) => x.classList.remove('sel'));
+      el.classList.add('sel');
+      show(data.requests[Number(el.dataset.i)]);
+    };
+  });
+}
+
+async function loadEndpoints() {
+  const q = new URLSearchParams({ date: $('#date').value });
+  const r = await fetch('/api/endpoints?' + q);
+  const { endpoints } = await r.json();
+  $('#detail').innerHTML = '<h2>endpoint templates (' + endpoints.length + ')</h2>' +
+    endpoints.map((e) =>
+      `<div class="kv"><span class="method ${mcls(e.method)}">${e.method}</span> ` +
+      `<span class="url">${e.template}</span> <span class="count">×${e.count}</span> ` +
+      `<span class="${scls(Math.min(...e.statusCodes))}">[${e.statusCodes.join(',')}]</span></div>` +
+      (e.lastRequestBody ? `<pre>${esc(fmt(e.lastRequestBody))}</pre>` : '')).join('');
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function fmt(v) { if (v == null) return ''; if (typeof v === 'object') return JSON.stringify(v, null, 2); const t = String(v).trim(); if (t.startsWith('{') || t.startsWith('[')) { try { return JSON.stringify(JSON.parse(t), null, 2); } catch {} } return t; }
+
+function show(req) {
+  selected = req;
+  $('#detail').innerHTML =
+    '<h2>detail</h2>' +
+    `<div class="kv"><b>url</b> <span class="url">${esc(req.url)}</span></div>` +
+    `<div class="kv"><b>method</b> ${esc(req.method)} &nbsp; <b>status</b> ${req.status ?? '—'} ${esc(req.statusText || '')}</div>` +
+    `<div class="kv"><b>time</b> ${new Date(req.ts).toLocaleString()} &nbsp; <b>duration</b> ${req.durationMs ?? '?'}ms</div>` +
+    (req.mimeType ? `<div class="kv"><b>mime</b> ${esc(req.mimeType)}</div>` : '') +
+    '<h2>request headers</h2><pre>' + esc(fmt(req.requestHeaders)) + '</pre>' +
+    (req.requestBody != null ? '<h2>request body</h2><pre>' + esc(fmt(req.requestBody)) + '</pre>' : '') +
+    '<h2>response headers</h2><pre>' + esc(fmt(req.responseHeaders)) + '</pre>' +
+    (req.responseBody != null ? '<h2>response body</h2><pre>' + esc(fmt(req.responseBody)) + '</pre>' : '');
+}
+
+$('#reload').onclick = () => { loadDates().then(load); loadEndpoints(); };
+$('#date').onchange = () => { load(); loadEndpoints(); };
+$('#method').onchange = load;
+let st; $('#search').oninput = () => { clearTimeout(st); st = setTimeout(load, 300); };
+loadDates().then(load);
+loadEndpoints();
+setInterval(() => { load(); }, 10000);
+</script>
+</body>
+</html>
